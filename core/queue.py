@@ -19,15 +19,21 @@ class Task:
 
 class TaskQueue:
     def __init__(self, max_size=100):
-        self.queue = asyncio.Queue(max_size)
+        self.max_size = max_size
+        self.queue = None
         self.tasks: Dict[str, Task] = {}
         self.on_task_update: Optional[Callable] = None
         self.active_count = 0
 
+    def _ensure_queue(self):
+        if self.queue is None:
+            self.queue = asyncio.Queue(self.max_size)
+        return self.queue
+
     def add_task(self, account_id: str, prompt: str, image_url: Optional[str] = None) -> str:
         task = Task(account_id, prompt, image_url)
         self.tasks[task.id] = task
-        self.queue.put_nowait(task)
+        self._ensure_queue().put_nowait(task)
         return task.id
 
     def get_task(self, task_id: str) -> Optional[Task]:
@@ -48,7 +54,7 @@ class TaskQueue:
         process_fn(prompt, image_url, on_progress_callback, account_id) -> result
         """
         while True:
-            task = await self.queue.get()
+            task = await self._ensure_queue().get()
             self.active_count += 1
             task.status = "PROCESSING"
             task.message = "正在准备生成..."
@@ -73,6 +79,6 @@ class TaskQueue:
             
             await self._notify(task)
             self.active_count -= 1
-            self.queue.task_done()
+            self._ensure_queue().task_done()
 
 _global_queue = TaskQueue()

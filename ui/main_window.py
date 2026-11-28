@@ -53,11 +53,12 @@ class UltimateWindow(QMainWindow):
         _global_queue.on_task_update = lambda t: self.task_sig.emit(t)
         
         # API Thread
-        self.api_thread = threading.Thread(
-            target=lambda: uvicorn.run(app, host=CONFIG["HOST"], port=CONFIG["PORT"], log_config=None), 
-            daemon=True
-        )
-        self.api_thread.start()
+        if os.environ.get("DESIGNARENA_DISABLE_INTERNAL_API") != "1":
+            self.api_thread = threading.Thread(
+                target=lambda: uvicorn.run(app, host=CONFIG["HOST"], port=CONFIG["PORT"], log_config=None), 
+                daemon=True
+            )
+            self.api_thread.start()
         
         self.timer = QTimer()
         self.timer.timeout.connect(self.refresh_ui)
